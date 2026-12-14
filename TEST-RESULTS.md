@@ -1,5 +1,9 @@
 # Test results / Test sonuçları
 
+## Public distribution smoke check — 1.4.0-beta.2
+
+The [published package CI run](https://github.com/ceviroyun-hue/Ceviroyun/actions/runs/49222134786) passed on PHP 8.3. It installed the exact public version directly from Packagist into a fresh temporary Composer project (no custom repository, plugins or scripts), verified the reported version and a successful clean scan, then ran the published GitHub Action pinned to the beta.2 commit. This is a maintainer-run integration test, not independent adoption, live cPanel validation or a full security audit.
+
 ## 1.4.0-beta.2 — Report priority regression
 
 The priority-retention fix merged in [PR #4](https://github.com/ceviroyun-hue/Ceviroyun/pull/4). The [PR run](https://github.com/ceviroyun-hue/Ceviroyun/actions/runs/49221380369) and [main run](https://github.com/ceviroyun-hue/Ceviroyun/actions/runs/49221457282) both completed successfully on PHP 8.1–8.5. The 2,002-file synthetic regression verifies the capped 2,000-detail list, the full counters, and retention of the late high-severity indicator. These runs cover the fix prior to the beta.2 version bump; consult the release's own CI run for its final commit. No live cPanel or external adoption testing is claimed.
