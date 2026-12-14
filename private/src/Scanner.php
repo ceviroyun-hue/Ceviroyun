@@ -60,14 +60,25 @@ final class Scanner
         $scope = hash('sha256', json_encode([$root,$exclude,$maxBytes], JSON_THROW_ON_ERROR));
         $start = microtime(true);
         $count = $skipped = $errors = $total = 0;
-        $hashes = $findings = [];
+        $hashes = [];
+        $buckets=['high'=>[],'medium'=>[],'info'=>[]];
+        $stored = 0;
         $severityCounts=['high'=>0,'medium'=>0,'info'=>0];
         $stopped = false;
         $limited = false;
-        $add = static function (string $id,string $severity,string $category,string $file,int $line=0) use (&$findings,&$total,&$limited,&$severityCounts): void {
+        $add = static function (string $id,string $severity,string $category,string $file,int $line=0) use (&$buckets,&$stored,&$total,&$limited,&$severityCounts): void {
             ++$total; ++$severityCounts[$severity];
-            if (count($findings) >= 2000) { $limited = true; return; }
-            $findings[] = compact('id','severity','category','file','line');
+            // Preserve the highest severity evidence when the bounded report fills.
+            if ($stored >= 2000) {
+                $limited = true;
+                if ($severity === 'info') return;
+                if ($buckets['info'] !== []) array_pop($buckets['info']);
+                elseif ($severity === 'high' && $buckets['medium'] !== []) array_pop($buckets['medium']);
+                else return;
+                --$stored;
+            }
+            $buckets[$severity][] = compact('id','severity','category','file','line');
+            ++$stored;
         };
         $stack = [$root];
         while ($stack) {
@@ -174,6 +185,7 @@ final class Scanner
                 }
             }
         }
+        $findings=array_merge($buckets['high'],$buckets['medium'],$buckets['info']);
         $order=['high'=>0,'medium'=>1,'info'=>2];
         usort($findings,static fn(array $a,array $b):int=>($order[$a['severity']]<=>$order[$b['severity']]) ?: strcmp($a['file'],$b['file']));
         return ['version'=>self::VERSION,'date'=>gmdate('c'),'scope'=>$scope,'complete'=>$complete,'limited'=>$limited,'scanned'=>$count,'hashed'=>count($hashes),'skipped'=>$skipped,'errors'=>$errors,'seconds'=>round(microtime(true)-$start,2),'total'=>$total,'severity_counts'=>$severityCounts,'findings'=>$findings,'changes'=>$changes,'hashes'=>$hashes];
