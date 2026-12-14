@@ -1,0 +1,42 @@
+name: Published package smoke check
+on:
+  push:
+    paths:
+      - '.github/workflows/published-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - name: Install exact public beta from Packagist
+        shell: bash
+        run: |
+          set -euo pipefail
+          consumer=$(mktemp -d)
+          trap 'rm -rf -- "$consumer"' EXIT
+          cd "$consumer"
+          printf '%s\n' '{"name":"pss-test/public-consumer","require-dev":{"ceviroyun-hue/php-security-scanner":"1.4.0-beta.2"},"config":{"allow-plugins":false,"secure-http":true}}' > composer.json
+          composer install --no-interaction --no-progress --no-plugins --no-scripts --prefer-dist
+          mkdir sample
+          printf '<?php echo "hello";\n' > sample/index.php
+          php vendor/bin/pss-scan sample --json --fail-on=high > report.json
+          php -r '$r=json_decode(file_get_contents("report.json"),true,512,JSON_THROW_ON_ERROR); if ($r["version"]!=="1.4.0-beta.2" || !$r["complete"] || $r["limited"] || $r["hashed"]!==1 || $r["severity_counts"]["high"]!==0) exit(1); echo "PASS public Packagist exact beta and isolated scan\n";'
+      - name: Prepare clean external Action fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/pss-published-smoke"
+          printf '<?php echo "hello";\n' > "$GITHUB_WORKSPACE/pss-published-smoke/index.php"
+      - name: Run published Action by reviewed release commit
+        uses: ceviroyun-hue/Ceviroyun@64c9175eadf33db0a1ccd9a7b35203847c851013
+        with:
+          path: pss-published-smoke
+          fail-on: high
