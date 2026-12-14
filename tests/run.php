@@ -103,6 +103,22 @@ try {
     $other=Scanner::run(array_replace($c,['max_bytes'=>2048]),$base);
     check('Changed scope rejects baseline',$other['changes']['status']==='incompatible');
     check('Path boundary handles siblings',!Scanner::inside('/var/www2/a','/var/www'));
+    // Reproduce truncation with the high-severity fixture deliberately visited last.
+    $crowded=$root.'/crowded'; mkdir($crowded,0700);
+    for ($i=0;$i<2002;++$i) {
+        file_put_contents($crowded.'/fixture-'.$i.'.php','<?php /* base64_decode( inert marker */');
+    }
+    $entries=new FilesystemIterator($crowded,FilesystemIterator::SKIP_DOTS);
+    // Scanner queues directory entries and visits them in reverse iterator order.
+    $late=$entries->current()->getPathname();
+    file_put_contents($late,'<?php /* eval(base64_decode( inert marker */');
+    $capped=Scanner::run(['scan_root'=>$crowded,'max_files'=>3000,'max_bytes'=>1024,'seconds'=>60]);
+    check('Finding cap keeps complete counts and 2000 details',$capped['complete'] && $capped['limited']
+        && $capped['scanned']===2002 && count($capped['findings'])===2000
+        && $capped['severity_counts']['medium']>=2002 && $capped['severity_counts']['high']===1);
+    check('Finding cap preserves high severity found last',count(array_filter($capped['findings'],
+        static fn($f)=>$f['id']==='M001' && $f['file']===basename($late)))===1
+        && $capped['findings'][0]['severity']==='high');
     $store=new Store($root.'/data');
     $store->write('report',['x'=>1]); check('Atomic store round-trip',$store->read('report')===['x'=>1]);
     try { $store->read('../other'); check('Store key traversal blocked',false); } catch(InvalidArgumentException) { check('Store key traversal blocked',true); }
