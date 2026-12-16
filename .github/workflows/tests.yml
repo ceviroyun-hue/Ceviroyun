@@ -43,3 +43,40 @@ jobs:
         with:
           path: .pss-action-smoke
           fail-on: high
+  complementary-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: mbstring, dom, simplexml, tokenizer
+      - name: Install independent analyzers in isolated consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          consumer="$RUNNER_TEMP/pss-analysis-consumer"
+          mkdir -p "$consumer/src"
+          cd "$consumer"
+          printf '{"name":"test/analysis-consumer","require-dev":{"phpstan/phpstan":"^2.1","vimeo/psalm":"^6.0"},"config":{"allow-plugins":false}}\n' > composer.json
+          printf '<?php\nfunction greeting(string $name): string { return "Hello " . $name; }\n' > src/greeting.php
+          composer install --no-interaction --no-plugins --no-scripts
+      - name: PSS scan
+        run: php bin/pss-scan "$RUNNER_TEMP/pss-analysis-consumer/src" --fail-on=high
+      - name: PHPStan
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/pss-analysis-consumer
+        run: php vendor/bin/phpstan analyse src --level=5 --no-progress
+      - name: Psalm
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/pss-analysis-consumer
+        run: |
+          php vendor/bin/psalm --init src 3
+          php vendor/bin/psalm --no-cache --no-progress
+      - name: Composer audit
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/pss-analysis-consumer
+        run: composer audit --no-interaction --no-plugins
