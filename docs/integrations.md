@@ -94,3 +94,20 @@ zorunlu değildir. Çıkış kodları: 0 eşik aşılmadı; 1 bulgu eşiği kar�
 dosyalar olabileceğinden temiz bir sonuç güvenlik garantisi değildir.
 
 [Community beta testing / Gönüllü beta testleri](https://github.com/ceviroyun-hue/Ceviroyun/issues/3): share reproducible results from authorized test projects, not private files or credentials. Independent adoption has not yet been verified.
+
+## Combined analysis in a trusted development checkout
+
+Install compatible versions for your PHP environment:
+
+```sh
+composer require --dev phpstan/phpstan vimeo/psalm
+php vendor/bin/pss-scan . --fail-on=high
+php vendor/bin/phpstan analyse src --level=5
+php vendor/bin/psalm --init
+php vendor/bin/psalm
+composer audit
+```
+
+Adjust `src` to your source directory and review generated Psalm configuration. Run checks independently in CI. Third-party analyzers and Composer can execute project/plugin code; never use them on a suspected compromised production checkout. This example is not yet end-to-end verified. No new runtime dependency is introduced.
+
+Türkçe: Bu araçları yalnızca güvenilir geliştirme ortamında çalıştırın. Her kontrolü ayrı CI adımında çalıştırın. cPanel kurulumu değişmez.
